@@ -20,6 +20,14 @@ type uploadInput struct {
 	name        string
 	title       string
 	description string
+	kind        string
+	hasKind     bool
+	category    string
+	hasCategory bool
+	featured    bool
+	hasFeatured bool
+	hidden      bool
+	hasHidden   bool
 	overwrite   bool
 }
 
@@ -84,6 +92,10 @@ func (a *App) handleUpload(w http.ResponseWriter, r *http.Request) {
 		Name:        name,
 		Title:       input.title,
 		Description: input.description,
+		Kind:        strings.ToLower(strings.TrimSpace(input.kind)),
+		Category:    strings.TrimSpace(input.category),
+		Featured:    input.featured,
+		Hidden:      input.hidden,
 		URL:         "/s/" + name + "/",
 		Origin:      input.filename,
 		Files:       files,
@@ -91,11 +103,11 @@ func (a *App) handleUpload(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:   time.Now().UTC(),
 		UpdatedAt:   time.Now().UTC(),
 	}
-	if err := validateSiteMetadata(site.Title, site.Description); err != nil {
+	if err := validateSiteMetadata(site.Title, site.Description, site.Kind, site.Category); err != nil {
 		writeJSON(w, http.StatusBadRequest, errBody("%v", err))
 		return
 	}
-	if err := a.publish(stageDir, site, input.overwrite); err != nil {
+	if err := a.publish(stageDir, site, input); err != nil {
 		var reqErr *requestError
 		if errors.As(err, &reqErr) {
 			writeJSON(w, reqErr.status, errBody("%s", reqErr.msg))
@@ -173,6 +185,32 @@ func (a *App) readUpload(w http.ResponseWriter, r *http.Request) (uploadInput, e
 			if err != nil {
 				return uploadInput{}, &requestError{http.StatusBadRequest, "项目简介字段过长"}
 			}
+		case "kind":
+			input.kind, err = readSmallField(part)
+			if err != nil {
+				return uploadInput{}, &requestError{http.StatusBadRequest, "项目类型字段过长"}
+			}
+			input.hasKind = input.kind != ""
+		case "category":
+			input.category, err = readSmallField(part)
+			if err != nil {
+				return uploadInput{}, &requestError{http.StatusBadRequest, "项目分类字段过长"}
+			}
+			input.hasCategory = true
+		case "featured":
+			value, err := readSmallField(part)
+			if err != nil {
+				return uploadInput{}, &requestError{http.StatusBadRequest, "精选字段无效"}
+			}
+			input.featured = value == "true" || value == "1"
+			input.hasFeatured = true
+		case "hidden":
+			value, err := readSmallField(part)
+			if err != nil {
+				return uploadInput{}, &requestError{http.StatusBadRequest, "隐藏字段无效"}
+			}
+			input.hidden = value == "true" || value == "1"
+			input.hasHidden = true
 		case "overwrite":
 			value, err := readSmallField(part)
 			if err != nil {
@@ -235,12 +273,12 @@ func (a *App) resolveName(input, filename string) (string, error) {
 	return name + "-" + randSuffix(), nil
 }
 
-func (a *App) publish(stageDir string, site Site, overwrite bool) error {
+func (a *App) publish(stageDir string, site Site, input uploadInput) error {
 	a.mutateMu.Lock()
 	defer a.mutateMu.Unlock()
 
 	old, exists := a.store.Get(site.Name)
-	if exists && !overwrite {
+	if exists && !input.overwrite {
 		return &requestError{http.StatusConflict, fmt.Sprintf("站点 %q 已存在，请改名或确认覆盖", site.Name)}
 	}
 	count, onlineBytes := a.store.Usage()
@@ -261,6 +299,18 @@ func (a *App) publish(stageDir string, site Site, overwrite bool) error {
 		}
 		if site.Description == "" {
 			site.Description = old.Description
+		}
+		if !input.hasKind {
+			site.Kind = old.Kind
+		}
+		if !input.hasCategory {
+			site.Category = old.Category
+		}
+		if !input.hasFeatured {
+			site.Featured = old.Featured
+		}
+		if !input.hasHidden {
+			site.Hidden = old.Hidden
 		}
 		item, err := a.trash.Move(old, dest, "overwritten")
 		if err != nil {
