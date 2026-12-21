@@ -161,7 +161,12 @@ export function ArchiveApp() {
     }
   }
 
-  const showBento = !loading && !error && filter === 'all' && featuredSites.length > 0
+  const showBento =
+    !loading &&
+    !error &&
+    filter === 'all' &&
+    viewMode === 'gallery' &&
+    featuredSites.length > 0
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -290,9 +295,9 @@ export function ArchiveApp() {
           )}
         </section>
 
-        {/* Bento Featured Section (max 3 items, desktop height <= half viewport) */}
+        {/* Bento Featured Section (max 3 items, desktop height <= half viewport, mobile horizontal snap strip) */}
         {showBento && (
-          <section aria-label="精选项目" className="mb-8">
+          <section aria-label="精选项目" className="mb-7 sm:mb-8">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-subtle">
                 精选
@@ -302,13 +307,44 @@ export function ArchiveApp() {
               </span>
             </div>
 
+            {/* Mobile horizontal snap strip so filter pills & main grid stay visible above the fold */}
+            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 snap-x snap-mandatory sm:hidden">
+              {featuredSites.map((site) => (
+                <article
+                  key={site.name}
+                  className="group w-[82vw] max-w-[310px] shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-surface"
+                >
+                  <a
+                    href={safeURL(site.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col no-underline text-inherit"
+                  >
+                    <CoverImage site={site} aspectClass="aspect-[16/9]" />
+                    <div className="flex items-start justify-between gap-2 border-t border-border px-3.5 py-3">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold tracking-tight text-foreground">
+                          {site.title || site.name}
+                        </h3>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-secondary">
+                          {site.description || '点击打开交互体验'}
+                        </p>
+                      </div>
+                      <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-subtle" />
+                    </div>
+                  </a>
+                </article>
+              ))}
+            </div>
+
+            {/* Tablet & Desktop Bento Grid */}
             <div
               className={cn(
-                'grid gap-4',
+                'hidden sm:grid gap-4',
                 featuredSites.length === 1
                   ? 'grid-cols-1'
                   : featuredSites.length === 2
-                    ? 'grid-cols-1 md:grid-cols-2'
+                    ? 'grid-cols-2'
                     : 'grid-cols-1 lg:grid-cols-12 lg:h-[360px]',
               )}
             >

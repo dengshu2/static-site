@@ -1,9 +1,14 @@
 import {
   Box,
+  Clock,
   Compass,
+  Database,
   FolderKanban,
+  Image,
+  Keyboard,
   Layers,
   Sparkles,
+  Terminal,
   Wrench,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -40,6 +45,21 @@ export function KindIcon({
   className?: string
 }) {
   const c = (category || '').toLowerCase()
+  if (c.includes('硬件') || c.includes('键盘')) {
+    return <Keyboard className={className} />
+  }
+  if (c.includes('图像') || c.includes('像素') || c.includes('图片')) {
+    return <Image className={className} />
+  }
+  if (c.includes('极客') || c.includes('开发') || c.includes('隐写')) {
+    return <Terminal className={className} />
+  }
+  if (c.includes('效率') || c.includes('时间') || c.includes('时区')) {
+    return <Clock className={className} />
+  }
+  if (c.includes('数据') || c.includes('查询') || c.includes('目录')) {
+    return <Database className={className} />
+  }
   if (kind === 'tool') return <Wrench className={className} />
   if (c.includes('3d') || c.includes('ar') || c.includes('模型')) {
     return <Box className={className} />
@@ -50,7 +70,7 @@ export function KindIcon({
   if (c.includes('实验') || c.includes('视觉') || c.includes('展品')) {
     return <Sparkles className={className} />
   }
-  if (c.includes('数据') || c.includes('目录')) {
+  if (c.includes('项目')) {
     return <FolderKanban className={className} />
   }
   return <Layers className={className} />

@@ -183,7 +183,7 @@ export function AdminApp() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
         <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
           <BrandMark />
           <div className="min-w-0 leading-tight">
