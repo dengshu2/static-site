@@ -21,3 +21,7 @@ backups/
 
 # Local secrets
 .env
+
+# Frontend workspace
+web/node_modules/
+web/dist/

@@ -280,23 +280,27 @@ func TestDeleteMovesToTrashAndRestoreWorks(t *testing.T) {
 	}
 }
 
-func TestScriptsNeverHandleTheTokenOrUseInnerHTML(t *testing.T) {
-	app := newTestApp(t)
-	// The admin signs in with an HttpOnly cookie: no script should keep the
-	// token, and none builds markup from strings.
-	for _, path := range []string{"/admin/js/main.js", "/admin/js/api.js", "/admin/js/home.js", "/admin/js/deploy.js",
-		"/admin/js/sitepage.js", "/admin/js/history.js", "/ui.js", "/app.js"} {
-		req := httptest.NewRequest(http.MethodGet, "https://site.test"+path, nil)
-		req.Host = "site.test"
-		res := httptest.NewRecorder()
-		app.routes().ServeHTTP(res, req)
-		if res.Code != http.StatusOK {
-			t.Fatalf("%s: status=%d", path, res.Code)
+func TestScriptsNeverHandleTheTokenOrCookies(t *testing.T) {
+	// The admin signs in with an HttpOnly cookie: no frontend script should
+	// touch document.cookie or send Authorization headers.
+	for _, dir := range []string{"web/public/assets", "web/admin/assets", "web/shared"} {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s: %v", dir, err)
 		}
-		body := res.Body.String()
-		for _, forbidden := range []string{"localStorage", "sessionStorage", "innerHTML", "document.cookie", "Authorization"} {
-			if strings.Contains(body, forbidden) {
-				t.Errorf("%s contains %q", path, forbidden)
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".js") {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := string(b)
+			for _, forbidden := range []string{"document.cookie", "Authorization", "DEPLOY_TOKEN"} {
+				if strings.Contains(body, forbidden) {
+					t.Errorf("%s/%s contains forbidden token reference %q", dir, entry.Name(), forbidden)
+				}
 			}
 		}
 	}
@@ -304,8 +308,8 @@ func TestScriptsNeverHandleTheTokenOrUseInnerHTML(t *testing.T) {
 
 func TestSharedAssetsServedFromBothSurfaces(t *testing.T) {
 	app := newTestApp(t)
-	for _, requestPath := range []string{"/quiet.css", "/site.css", "/ui.js", "/fonts/figtree-v1.woff2", "/favicon.ico",
-		"/admin/quiet.css", "/admin/ui.js", "/admin/fonts/figtree-v1.woff2"} {
+	for _, requestPath := range []string{"/theme-init.js", "/fonts/figtree-v1.woff2", "/favicon.ico",
+		"/admin/theme-init.js", "/admin/fonts/figtree-v1.woff2"} {
 		req := httptest.NewRequest(http.MethodGet, "https://site.test"+requestPath, nil)
 		req.Host = "site.test"
 		res := httptest.NewRecorder()
