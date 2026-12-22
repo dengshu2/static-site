@@ -1,9 +1,21 @@
-# ── 构建阶段 ──────────────────────────────────────────────
+# ── 前端构建阶段 ──────────────────────────────────────────
+FROM node:22-alpine AS web-build
+WORKDIR /repo
+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+COPY web/package.json web/pnpm-lock.yaml ./web/
+RUN pnpm --dir web install --frozen-lockfile
+COPY web ./web
+COPY server/web/public/og.png ./server/web/public/og.png
+RUN pnpm --dir web typecheck && pnpm --dir web build
+
+# ── Go 构建阶段 ───────────────────────────────────────────
 FROM golang:1.26.5-alpine AS build
 WORKDIR /src
-COPY go.mod ./
+COPY server/go.mod ./
 # 纯标准库，无需 go.sum / go mod download
-COPY . .
+COPY server/ ./
+COPY --from=web-build /repo/server/web/public ./web/public
+COPY --from=web-build /repo/server/web/admin ./web/admin
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /deployer .
 
 # ── 运行阶段 ──────────────────────────────────────────────

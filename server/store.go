@@ -20,12 +20,26 @@ type Site struct {
 	Name        string    `json:"name"`
 	Title       string    `json:"title,omitempty"`
 	Description string    `json:"description,omitempty"`
+	Kind        string    `json:"kind,omitempty"`
+	Category    string    `json:"category,omitempty"`
+	Featured    bool      `json:"featured,omitempty"`
+	Hidden      bool      `json:"hidden,omitempty"`
 	URL         string    `json:"url"`
 	Origin      string    `json:"origin"` // 上传时的原始文件名
 	Files       int       `json:"files"`  // 站点内文件数
 	Size        int64     `json:"size"`   // 站点总字节数
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt,omitempty"`
+}
+
+// MetadataPatch 表示部分更新项目元数据；nil 字段保持原值不变，确保旧客户端兼容。
+type MetadataPatch struct {
+	Title       *string
+	Description *string
+	Kind        *string
+	Category    *string
+	Featured    *bool
+	Hidden      *bool
 }
 
 // Store 管理站点目录与 meta.json，单进程内用一把锁串行化所有写操作。
@@ -98,8 +112,8 @@ func (s *Store) Save(site Site) error {
 	return nil
 }
 
-// UpdateMetadata 修改公开标题和简介，并保留部署文件与创建时间。
-func (s *Store) UpdateMetadata(name, title, description string) (Site, error) {
+// UpdateMetadata 修改项目元数据（部分更新），保留未传入字段、部署文件与创建时间。
+func (s *Store) UpdateMetadata(name string, patch MetadataPatch) (Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	site, ok := s.meta[name]
@@ -107,8 +121,25 @@ func (s *Store) UpdateMetadata(name, title, description string) (Site, error) {
 		return Site{}, os.ErrNotExist
 	}
 	site = normalizeSite(site)
-	site.Title = strings.TrimSpace(title)
-	site.Description = strings.TrimSpace(description)
+	if patch.Title != nil {
+		site.Title = strings.TrimSpace(*patch.Title)
+	}
+	if patch.Description != nil {
+		site.Description = strings.TrimSpace(*patch.Description)
+	}
+	if patch.Kind != nil {
+		site.Kind = normalizeKind(*patch.Kind)
+	}
+	if patch.Category != nil {
+		site.Category = strings.TrimSpace(*patch.Category)
+	}
+	if patch.Featured != nil {
+		site.Featured = *patch.Featured
+	}
+	if patch.Hidden != nil {
+		site.Hidden = *patch.Hidden
+	}
+	site = normalizeSite(site)
 	site.UpdatedAt = time.Now().UTC()
 	next := cloneSites(s.meta)
 	next[name] = site
@@ -241,10 +272,21 @@ func (s *Store) reconcile() error {
 	return nil
 }
 
+func normalizeKind(kind string) string {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "tool":
+		return "tool"
+	default:
+		return "work"
+	}
+}
+
 func normalizeSite(site Site) Site {
 	if site.Title == "" {
 		site.Title = site.Name
 	}
+	site.Kind = normalizeKind(site.Kind)
+	site.Category = strings.TrimSpace(site.Category)
 	if site.UpdatedAt.IsZero() {
 		site.UpdatedAt = site.CreatedAt
 	}

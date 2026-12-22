@@ -19,6 +19,15 @@ jobs:
           cache-dependency-path: |
             server/go.mod
             shot/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build frontend
+        run: |
+          corepack enable
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web typecheck
+          pnpm --dir web build
       - name: Check formatting
         working-directory: server
         run: test -z "$(gofmt -l .)"
@@ -28,8 +37,6 @@ jobs:
       - name: Vet
         working-directory: server
         run: go vet ./...
-      - name: Check browser scripts
-        run: find server/web -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Screenshot service
         working-directory: shot
         run: |
@@ -38,5 +45,5 @@ jobs:
           go test ./...
       - name: Build containers
         run: |
-          docker build -t static-site-ci ./server
+          docker build -f server/Dockerfile -t static-site-ci .
           docker build -t static-shot-ci ./shot

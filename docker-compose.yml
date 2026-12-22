@@ -1,6 +1,8 @@
 services:
   deployer:
-    build: ./server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
     container_name: static-deployer
     restart: unless-stopped
     depends_on:

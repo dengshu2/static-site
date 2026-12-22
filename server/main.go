@@ -186,7 +186,7 @@ func (a *App) routesFor(public, admin, content bool) http.Handler {
 	})
 	if public || admin {
 		mux.HandleFunc("GET /api/sites", a.handleListSites(admin))
-		mux.HandleFunc("GET /api/analytics", a.handleAnalytics)
+		mux.HandleFunc("GET /api/analytics", a.handleAnalytics(admin))
 		mux.HandleFunc("GET /covers/{file}", a.serveCover)
 		mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, _ *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{
@@ -258,7 +258,7 @@ func embeddedUI(root string) http.Handler {
 // 长期缓存可以避免每次访问重新下载并闪一次字体。更换字体必须改文件名。
 func noCache(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, ".woff2") {
+		if strings.HasSuffix(r.URL.Path, ".woff2") || strings.Contains(r.URL.Path, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -272,7 +272,7 @@ func uiHeaders(next http.Handler) http.Handler {
 		// Cloudflare injects its Web Analytics beacon at the edge; without these
 		// two sources every page view logged a blocked script.
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "+
-			"script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self'")
+			"script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline'")
 		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")

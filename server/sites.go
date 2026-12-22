@@ -21,6 +21,10 @@ type SiteResponse struct {
 	Name         string     `json:"name"`
 	Title        string     `json:"title"`
 	Description  string     `json:"description"`
+	Kind         string     `json:"kind"`
+	Category     string     `json:"category,omitempty"`
+	Featured     bool       `json:"featured,omitempty"`
+	Hidden       bool       `json:"hidden,omitempty"`
 	URL          string     `json:"url"`
 	Cover        string     `json:"cover,omitempty"`
 	CoverPending bool       `json:"coverPending,omitempty"`
@@ -40,13 +44,17 @@ type TrashResponse struct {
 }
 
 func (a *App) handleListSites(admin bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		publicView := !admin || r.URL.Query().Get("scope") == "public"
 		sites := a.store.List()
 		out := make([]SiteResponse, 0, len(sites))
 		for _, site := range sites {
+			if publicView && site.Hidden {
+				continue
+			}
 			res := a.siteResponse(site)
-			if !admin {
-				res.Files, res.Size, res.CoverPending = 0, 0, false
+			if publicView {
+				res.Files, res.Size, res.CoverPending, res.Hidden = 0, 0, false, false
 			}
 			out = append(out, res)
 		}
@@ -84,13 +92,30 @@ func (a *App) handleSiteDetail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, detail)
 }
 
-func (a *App) handleAnalytics(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.stats.Analytics(a.store.List(), time.Now()))
+func (a *App) handleAnalytics(admin bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		publicView := !admin || r.URL.Query().Get("scope") == "public"
+		sites := a.store.List()
+		if publicView {
+			visible := make([]Site, 0, len(sites))
+			for _, site := range sites {
+				if !site.Hidden {
+					visible = append(visible, site)
+				}
+			}
+			sites = visible
+		}
+		writeJSON(w, http.StatusOK, a.stats.Analytics(sites, time.Now()))
+	}
 }
 
 type updateSiteInput struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	Kind        *string `json:"kind"`
+	Category    *string `json:"category"`
+	Featured    *bool   `json:"featured"`
+	Hidden      *bool   `json:"hidden"`
 }
 
 func (a *App) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
@@ -111,13 +136,35 @@ func (a *App) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errBody("项目资料格式无效"))
 		return
 	}
-	input.Title = strings.TrimSpace(input.Title)
-	input.Description = strings.TrimSpace(input.Description)
-	if err := validateSiteMetadata(input.Title, input.Description); err != nil {
+	var title, desc, kind, category string
+	if input.Title != nil {
+		title = strings.TrimSpace(*input.Title)
+		input.Title = &title
+	}
+	if input.Description != nil {
+		desc = strings.TrimSpace(*input.Description)
+		input.Description = &desc
+	}
+	if input.Kind != nil {
+		kind = strings.ToLower(strings.TrimSpace(*input.Kind))
+		input.Kind = &kind
+	}
+	if input.Category != nil {
+		category = strings.TrimSpace(*input.Category)
+		input.Category = &category
+	}
+	if err := validateSiteMetadata(title, desc, kind, category); err != nil {
 		writeJSON(w, http.StatusBadRequest, errBody("%v", err))
 		return
 	}
-	site, err := a.store.UpdateMetadata(name, input.Title, input.Description)
+	site, err := a.store.UpdateMetadata(name, MetadataPatch{
+		Title:       input.Title,
+		Description: input.Description,
+		Kind:        input.Kind,
+		Category:    input.Category,
+		Featured:    input.Featured,
+		Hidden:      input.Hidden,
+	})
 	if errors.Is(err, os.ErrNotExist) {
 		writeJSON(w, http.StatusNotFound, errBody("站点不存在"))
 		return
@@ -266,6 +313,10 @@ func (a *App) siteResponse(site Site) SiteResponse {
 		Name:         site.Name,
 		Title:        site.Title,
 		Description:  site.Description,
+		Kind:         site.Kind,
+		Category:     site.Category,
+		Featured:     site.Featured,
+		Hidden:       site.Hidden,
 		URL:          strings.TrimRight(a.cfg.ContentBaseURL, "/") + site.URL,
 		Files:        site.Files,
 		Size:         site.Size,
@@ -278,12 +329,18 @@ func (a *App) siteResponse(site Site) SiteResponse {
 	}
 }
 
-func validateSiteMetadata(title, description string) error {
+func validateSiteMetadata(title, description, kind, category string) error {
 	if utf8.RuneCountInString(title) > 120 {
 		return errors.New("项目标题不能超过 120 个字符")
 	}
 	if utf8.RuneCountInString(description) > 400 {
 		return errors.New("项目简介不能超过 400 个字符")
+	}
+	if kind != "" && kind != "work" && kind != "tool" {
+		return errors.New("项目类型必须是 work 或 tool")
+	}
+	if utf8.RuneCountInString(category) > 32 {
+		return errors.New("项目分类不能超过 32 个字符")
 	}
 	return nil
 }
