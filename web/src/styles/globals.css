@@ -16,6 +16,8 @@
 @theme inline {
   --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,
+    "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace;
   --color-background: var(--bg);
   --color-surface: var(--surface);
   --color-muted: var(--muted);
@@ -37,7 +39,7 @@
   --border: #e4e4e7;
   --ink: #09090b;
   --ink-secondary: #52525b;
-  --ink-muted: #71717a;
+  --ink-muted: #5f5f68;
   --primary: #18181b;
   --primary-fg: #fafafa;
   --danger: #dc2626;
@@ -53,7 +55,7 @@
   --border: #27272a;
   --ink: #fafafa;
   --ink-secondary: #a1a1aa;
-  --ink-muted: #71717a;
+  --ink-muted: #8a8a94;
   --primary: #fafafa;
   --primary-fg: #09090b;
   --danger: #f87171;
@@ -74,9 +76,14 @@
     background-color: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+    overflow-x: clip;
+  }
+
+  .dark body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: clip;
   }
 
   button,
