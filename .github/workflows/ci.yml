@@ -19,15 +19,17 @@ jobs:
           cache-dependency-path: |
             server/go.mod
             shot/go.sum
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v3
         with:
-          node-version: "22"
+          runtime: node@22
+          working-directory: web
+          cache: true
+          require-lockfile: true
       - name: Build frontend
+        working-directory: web
         run: |
-          corepack enable
-          pnpm --dir web install --frozen-lockfile
-          pnpm --dir web typecheck
-          pnpm --dir web build
+          pnpm typecheck
+          pnpm build
       - name: Check formatting
         working-directory: server
         run: test -z "$(gofmt -l .)"

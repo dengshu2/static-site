@@ -1,12 +1,13 @@
 # ── 前端构建阶段 ──────────────────────────────────────────
 FROM node:22-alpine AS web-build
-WORKDIR /repo
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
-COPY web/package.json web/pnpm-lock.yaml ./web/
-RUN pnpm --dir web install --frozen-lockfile
-COPY web ./web
-COPY server/web/public/og.png ./server/web/public/og.png
-RUN pnpm --dir web typecheck && pnpm --dir web build
+WORKDIR /repo/web
+ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+COPY web/package.json web/pnpm-workspace.yaml web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web ./
+COPY server/web/public/og.png /repo/server/web/public/og.png
+RUN pnpm typecheck && pnpm build
 
 # ── Go 构建阶段 ───────────────────────────────────────────
 FROM golang:1.26.5-alpine AS build
