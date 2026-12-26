@@ -74,6 +74,7 @@ services:
   shot:
     build: ./shot
     container_name: static-shot
+    init: true
     restart: unless-stopped
     environment:
       - TARGET=http://static-deployer:8080
